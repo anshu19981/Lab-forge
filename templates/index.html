@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LabForge // Operator Console</title>
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='16' fill='%23060907'/%3E%3Ctext x='50' y='68' font-size='54' font-family='monospace' font-weight='700' fill='%2300e68a' text-anchor='middle'%3ELF%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void: #060907;
+    --panel: #0b120e;
+    --panel-2: #0e1712;
+    --border: #16241c;
+    --border-bright: #234534;
+    --signal: #00e68a;
+    --signal-dim: #0a3d24;
+    --amber: #ffab40;
+    --amber-dim: #5c3d0f;
+    --threat: #ff4757;
+    --threat-dim: #4a1015;
+    --cyan: #22d3ee;
+    --violet: #b18aff;
+    --text: #eef8f2;
+    --text-dim: #7c9e8c;
+    --text-dimmer: #4a6156;
+    --disp: 'Space Grotesk', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+  *{ box-sizing:border-box; }
+  ::selection{ background: var(--signal-dim); color: var(--signal); }
+
+  body{
+    margin:0;
+    background: var(--void);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    position: relative;
+  }
+
+  /* Keyboard focus is now always visible — the old build had no focus
+     styling at all, which is a hard accessibility failure for anyone
+     navigating by keyboard. */
+  :focus{ outline: none; }
+  a:focus-visible, button:focus-visible, input:focus-visible,
+  .toggle input:focus-visible + .slider, .chip:focus-visible{
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  .skip-link{
+    position:absolute; left:12px; top:-60px;
+    background: var(--signal); color:#05130c;
+    padding:10px 16px; font-family:var(--mono); font-size:12px; font-weight:700;
+    text-decoration:none; border-radius:3px; z-index:999;
+    transition: top .15s ease;
+  }
+  .skip-link:focus{ top:12px; }
+
+  body::before{
+    content:"";
+    position: fixed; inset:0;
+    background: repeating-linear-gradient(
+      0deg, rgba(0,230,138,0.014) 0px, rgba(0,230,138,0.014) 1px,
+      transparent 1px, transparent 3px
+    );
+    pointer-events: none;
+    z-index: 200;
+  }
+  body::after{
+    content:"";
+    position: fixed; inset:0;
+    background: radial-gradient(ellipse at 50% 0%, transparent 40%, rgba(0,0,0,0.55) 100%);
+    pointer-events: none;
+    z-index: 199;
+  }
+
+  .shell{ max-width: 1400px; margin: 0 auto; padding: 20px 28px 60px; position:relative; z-index:1; }
+
+  .topbar{
+    display:flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .brand-block{ display:flex; gap:14px; align-items:center; }
+  .brand-mark{
+    width: 40px; height: 40px;
+    border: 1px solid var(--border-bright);
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--disp); font-weight:700; font-size:14px;
+    color: var(--signal);
+    position: relative;
+    flex-shrink:0;
+    box-shadow: 0 0 18px rgba(0,230,138,0.12);
+  }
+  .brand-mark::before, .brand-mark::after{
+    content:""; position:absolute; width:6px; height:6px;
+    border-top:1px solid var(--signal); border-left:1px solid var(--signal);
+  }
+  .brand-mark::before{ top:-1px; left:-1px; }
+  .brand-mark::after{ bottom:-1px; right:-1px; border:none; border-bottom:1px solid var(--signal); border-right:1px solid var(--signal); }
+
+  .brand-text .title{
+    font-family: var(--disp); font-size: 21px; font-weight:700;
+    letter-spacing: 1px; color: var(--text);
+    display:flex; align-items:baseline; gap:8px;
+  }
+  .brand-text .title .accent{ color: var(--signal); }
+  .brand-text .sub{
+    font-size: 11px; color: var(--text-dim); letter-spacing: 2px;
+    text-transform: uppercase; margin-top: 3px;
+  }
+
+  .top-right{ display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+  .clock{ font-size: 12px; color: var(--text-dim); letter-spacing: 1px; }
+  .clock .live-dot{
+    display:inline-block; width:6px; height:6px; border-radius:50%;
+    background: var(--signal); margin-right:6px;
+    box-shadow: 0 0 6px var(--signal);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:0.35; } }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+
+  .actions{ display:flex; gap: 10px; }
+  .btn{
+    font-family: var(--mono); font-size:11px; font-weight:700;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 10px 18px; cursor: pointer; border-radius:3px;
+    transition: all .15s ease; border: none;
+  }
+  .btn:disabled{ opacity:0.5; cursor:not-allowed; }
+  .btn-engage{ background: var(--signal); color: #05130c; border: 1px solid var(--signal); }
+  .btn-engage:hover:not(:disabled){ background:#33ffab; box-shadow: 0 0 16px rgba(0,230,138,0.35); }
+  .btn-abort{ background: transparent; color: var(--threat); border: 1px solid var(--threat-dim); }
+  .btn-abort:hover:not(:disabled){ background: rgba(255,71,87,0.08); border-color: var(--threat); }
+
+  .spectrum{
+    display:flex; align-items:flex-end; gap: 3px;
+    height: 26px; margin-bottom: 22px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+  }
+  .spectrum-label{
+    font-size: 10px; color: var(--text-dimmer); letter-spacing: 1.5px;
+    margin-right: 10px; align-self:center; white-space:nowrap;
+  }
+  .spectrum-bar{
+    flex:1; height: 4px; background: var(--text-dimmer);
+    border-radius: 1px; transition: all .3s ease;
+    align-self:center;
+  }
+  .spectrum-bar.up{ height: 14px; background: var(--signal); box-shadow: 0 0 6px rgba(0,230,138,0.5); }
+
+  .toolbar{ display:flex; gap:16px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:18px; }
+
+  .search-wrap{ position:relative; flex: 1 1 260px; min-width: 220px; max-width: 380px; }
+  .search-wrap svg{ position:absolute; left:11px; top:50%; transform:translateY(-50%); pointer-events:none; opacity:.55; }
+  #searchInput{
+    width:100%; background: var(--panel); border:1px solid var(--border);
+    color: var(--text); font-family: var(--mono); font-size:12px;
+    padding: 9px 12px 9px 34px; border-radius: 20px; transition: border-color .15s ease;
+  }
+  #searchInput::placeholder{ color: var(--text-dimmer); }
+  #searchInput:hover{ border-color: var(--border-bright); }
+
+  .filters{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .filters .fx-label{ font-size:10px; color:var(--text-dimmer); letter-spacing:1.5px; margin-right:4px; }
+  .chip{
+    font-family: var(--mono); font-size: 11px; letter-spacing: 1px;
+    color: var(--text-dim); background: var(--panel);
+    border: 1px solid var(--border); padding: 7px 14px;
+    cursor:pointer; border-radius: 20px; transition: all .15s ease;
+  }
+  .chip.active{ color: var(--void); background: var(--signal); border-color: var(--signal); font-weight:700; }
+  .chip:not(.active):hover{ border-color: var(--border-bright); color: var(--text); }
+
+  .empty-state{
+    padding: 40px 20px; text-align:center; color: var(--text-dimmer);
+    font-size: 12px; letter-spacing: .5px; display:none;
+    border: 1px dashed var(--border); border-radius: 4px;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 18px;
+  }
+
+  .card{
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 18px 18px 16px;
+    position: relative;
+    display:flex; flex-direction:column; gap:12px;
+    transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+    animation: cardIn .4s ease both;
+  }
+  @keyframes cardIn{ from{ opacity:0; transform: translateY(10px); } to{ opacity:1; transform: translateY(0); } }
+  .card:hover{ transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
+  .bracket{ position:absolute; width:12px; height:12px; pointer-events:none; opacity:0.5; transition: opacity .2s ease, border-color .2s ease; }
+  .bracket.tl{ top:-1px; left:-1px; border-top:2px solid var(--border-bright); border-left:2px solid var(--border-bright); }
+  .bracket.tr{ top:-1px; right:-1px; border-top:2px solid var(--border-bright); border-right:2px solid var(--border-bright); }
+  .bracket.bl{ bottom:-1px; left:-1px; border-bottom:2px solid var(--border-bright); border-left:2px solid var(--border-bright); }
+  .bracket.br{ bottom:-1px; right:-1px; border-bottom:2px solid var(--border-bright); border-right:2px solid var(--border-bright); }
+  .card.running .bracket{ opacity:1; border-color: var(--signal); }
+  .card:hover .bracket{ opacity: 0.85; }
+
+  .card.category-API{ border-left: 2px solid #0e4f5c; }
+  .card.category-Web{ border-left: 2px solid #4a3a6e; }
+  .card.running.category-API{ border-left-color: var(--cyan); }
+  .card.running.category-Web{ border-left-color: var(--violet); }
+
+  .card-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .designation{ font-size: 10px; color: var(--text-dimmer); letter-spacing: 1.5px; margin-bottom:4px; }
+  .card-title{ font-family: var(--disp); font-size: 18px; font-weight:600; color: var(--text); }
+  .card-full{ font-size: 11px; color: var(--text-dim); margin-top:2px; }
+
+  .signal-status{ display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+  .signal-bars{ display:flex; gap:2px; align-items:flex-end; height:14px; }
+  .signal-bars span{ width:3px; background: var(--text-dimmer); border-radius:1px; }
+  .signal-bars span:nth-child(1){ height:5px; }
+  .signal-bars span:nth-child(2){ height:8px; }
+  .signal-bars span:nth-child(3){ height:11px; }
+  .signal-bars span:nth-child(4){ height:14px; }
+  .card.running .signal-bars span{ background: var(--signal); box-shadow: 0 0 4px rgba(0,230,138,0.6); }
+  .card.pending .signal-bars span{ background: var(--amber); animation: pulse 0.9s ease-in-out infinite; }
+  .status-text{ font-size:9px; letter-spacing:1.5px; color: var(--text-dimmer); }
+  .card.running .status-text{ color: var(--signal); }
+  .card.pending .status-text{ color: var(--amber); }
+  .card.failed .status-text{ color: var(--threat); }
+
+  .meta-row{ display:flex; gap:6px; flex-wrap:wrap; }
+  .tag{
+    font-size: 10px; letter-spacing: 0.5px; padding: 4px 9px;
+    border: 1px solid var(--border); border-radius: 2px; color: var(--text-dim);
+    background: var(--panel-2);
+  }
+  .tag.cat-API{ color: var(--cyan); border-color: #0e4f5c; }
+  .tag.cat-Web{ color: var(--violet); border-color: #4a3a6e; }
+  .tag.eta{ color: var(--amber); border-color: var(--amber-dim); }
+
+  .desc{ font-size: 12px; line-height: 1.65; color: var(--text-dim); }
+
+  .focus-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
+  .focus-list li{ font-size: 11px; color: var(--text-dim); padding-left: 14px; position:relative; }
+  .focus-list li::before{ content:""; position:absolute; left:0; top:6px; width:6px; height:1px; background: var(--text-dimmer); }
+
+  .card-tail{
+    display:none; font-size: 10.5px; color: var(--amber); background: var(--panel-2);
+    border: 1px solid var(--amber-dim); border-radius: 2px; padding: 6px 8px;
+    white-space: nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .card.failed .card-tail{
+    display:block; color: var(--threat); border-color: var(--threat-dim);
+    white-space: normal; line-height: 1.5; word-break: break-word;
+  }
+
+  .card-footer{
+    margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
+    display:flex; align-items:center; gap: 12px;
+  }
+  .url-link{
+    font-size: 10px; color: var(--text-dimmer); text-decoration:none;
+    flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .url-link:hover, .url-link:focus-visible{ color: var(--signal); }
+
+  .toggle{ position:relative; display:inline-block; width:44px; height:22px; flex-shrink:0; }
+  .toggle input{ opacity:0; width:0; height:0; position:absolute; }
+  .toggle .slider{
+    position:absolute; cursor:pointer; inset:0;
+    background: var(--panel-2); border: 1px solid var(--border-bright);
+    border-radius: 20px; transition: all .2s ease;
+  }
+  .toggle .slider::before{
+    content:""; position:absolute; height:14px; width:14px; left:3px; top:3px;
+    background: var(--text-dimmer); border-radius:50%; transition: all .2s ease;
+  }
+  .toggle input:checked + .slider{ background: var(--signal-dim); border-color: var(--signal); }
+  .toggle input:checked + .slider::before{ transform: translateX(20px); background: var(--signal); box-shadow: 0 0 6px var(--signal); }
+  .toggle.pending .slider::before{ background: var(--amber); animation: pulse 0.8s ease-in-out infinite; }
+  .toggle input:disabled + .slider{ cursor: not-allowed; opacity: 0.6; }
+
+  .log-panel{
+    margin-top: 26px; background: #000; border: 1px solid var(--border);
+    padding: 12px 16px; max-height: 170px; overflow-y:auto; border-radius:3px;
+  }
+  .log-head{ font-size: 10px; color: var(--text-dimmer); letter-spacing: 2px; margin-bottom: 8px; display:flex; justify-content:space-between; }
+  .log-line{ font-size: 11px; color: var(--signal); line-height:1.7; }
+  .log-line.err{ color: var(--threat); }
+  .log-line .ts{ color: var(--text-dimmer); margin-right: 8px; }
+
+  .toast-stack{
+    position: fixed; right: 20px; bottom: 20px; display:flex; flex-direction:column;
+    gap: 8px; z-index: 500; width: min(320px, 90vw);
+  }
+  .toast{
+    background: var(--panel); border: 1px solid var(--border-bright);
+    border-left: 3px solid var(--signal); color: var(--text);
+    font-size: 11.5px; padding: 10px 12px; border-radius: 3px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    animation: toastIn .2s ease both;
+  }
+  .toast.err{ border-left-color: var(--threat); }
+  @keyframes toastIn{ from{ opacity:0; transform: translateY(6px); } to{ opacity:1; transform: translateY(0); } }
+
+  .skeleton{
+    height: 210px; background: linear-gradient(100deg, var(--panel) 30%, var(--panel-2) 50%, var(--panel) 70%);
+    background-size: 200% 100%; animation: shimmer 1.4s infinite; border: 1px solid var(--border); border-radius: 3px;
+  }
+  @keyframes shimmer{ 0%{ background-position: 200% 0; } 100%{ background-position: -200% 0; } }
+
+  .visually-hidden{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+
+  @media (max-width: 640px){
+    .shell{ padding: 16px; }
+    .topbar{ flex-direction:column; }
+    .top-right{ align-items:flex-start; width:100%; }
+    .toolbar{ flex-direction:column; align-items:stretch; }
+    .search-wrap{ max-width:none; }
+    .grid{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<a href="#grid" class="skip-link">Skip to lab list</a>
+<div class="shell">
+
+  <div class="topbar">
+    <div class="brand-block">
+      <div class="brand-mark" aria-hidden="true">LF</div>
+      <div class="brand-text">
+        <div class="title">Lab<span class="accent">Forge</span></div>
+        <div class="sub">operator console // vulnerable range manager</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="clock"><span class="live-dot" aria-hidden="true"></span><span id="clockText">--:--:--</span></div>
+      <div class="actions">
+        <button class="btn btn-engage" id="startAllBtn">Engage All</button>
+        <button class="btn btn-abort" id="stopAllBtn">Abort All</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="spectrum" id="spectrum" role="img" aria-label="Range load meter">
+    <span class="spectrum-label">RANGE LOAD</span>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <label for="searchInput" class="visually-hidden">Search labs by name, stack, or focus area</label>
+      <input type="search" id="searchInput" placeholder="Search labs… name, stack, focus area">
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Filter labs by category">
+      <span class="fx-label">FILTER</span>
+      <button class="chip active" data-filter="all" aria-pressed="true">ALL</button>
+      <button class="chip" data-filter="API" aria-pressed="false">API</button>
+      <button class="chip" data-filter="Web" aria-pressed="false">WEB</button>
+      <button class="chip" data-filter="running" aria-pressed="false">ACTIVE ONLY</button>
+    </div>
+  </div>
+
+  <div class="grid" id="grid" role="list" aria-label="Vulnerable practice labs"></div>
+  <p class="empty-state" id="emptyState" role="status">No labs match this filter/search.</p>
+
+  <div class="log-panel">
+    <div class="log-head"><span>COMMS LOG</span><span id="logCount">0 events</span></div>
+    <div id="consoleLog" aria-live="polite" aria-relevant="additions"></div>
+  </div>
+
+</div>
+
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<script>
+let LABS = {};
+let STATUS = {};
+let PENDING = {};      // lab_key -> true while an action is queued/running
+let JOB_POLLERS = {};  // lab_key -> intervalId
+let currentFilter = 'all';
+let searchTerm = '';
+let logCount = 0;
+
+const grid = document.getElementById('grid');
+const emptyState = document.getElementById('emptyState');
+const consoleLog = document.getElementById('consoleLog');
+const spectrum = document.getElementById('spectrum');
+const toastStack = document.getElementById('toastStack');
+const startAllBtn = document.getElementById('startAllBtn');
+const stopAllBtn = document.getElementById('stopAllBtn');
+
+function ts(){
+  const d = new Date();
+  return d.toTimeString().slice(0,8);
+}
+
+function tickClock(){
+  document.getElementById('clockText').textContent = ts();
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+function logLine(text, isErr){
+  logCount++;
+  document.getElementById('logCount').textContent = logCount + ' events';
+  const div = document.createElement('div');
+  div.className = 'log-line' + (isErr ? ' err' : '');
+  div.innerHTML = '<span class="ts">' + ts() + '</span>' + escapeHtml(text);
+  consoleLog.prepend(div);
+  while(consoleLog.children.length > 30) consoleLog.removeChild(consoleLog.lastChild);
+}
+
+function toast(text, isErr){
+  const el = document.createElement('div');
+  el.className = 'toast' + (isErr ? ' err' : '');
+  el.textContent = text;
+  toastStack.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s ease'; }, 3200);
+  setTimeout(() => el.remove(), 3600);
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+async function fetchLabs(){
+  const res = await fetch('/api/labs');
+  LABS = await res.json();
+  buildSpectrum();
+  render();
+}
+
+async function fetchStatus(){
+  try{
+    const res = await fetch('/api/status');
+    STATUS = await res.json();
+    updateUI();
+  }catch(e){ /* silent — next 5s poll will retry */ }
+}
+
+function buildSpectrum(){
+  spectrum.querySelectorAll('.spectrum-bar').forEach(b => b.remove());
+  Object.keys(LABS).forEach(key => {
+    const bar = document.createElement('div');
+    bar.className = 'spectrum-bar';
+    bar.id = 'spec-' + key;
+    bar.title = LABS[key].name;
+    spectrum.appendChild(bar);
+  });
+}
+
+function render(){
+  grid.innerHTML = '';
+  let i = 0;
+  Object.entries(LABS).forEach(([key, lab]) => {
+    i++;
+    const code = 'LAB-' + String(i).padStart(2, '0');
+    const card = document.createElement('div');
+    card.className = 'card category-' + lab.category;
+    card.id = 'card-' + key;
+    card.dataset.category = lab.category;
+    card.setAttribute('role', 'listitem');
+    card.style.animationDelay = (Math.min(i, 14) * 25) + 'ms';
+
+    const eta = lab.first_start_eta ? '<span class="tag eta">\u23F1 ' + lab.first_start_eta + '</span>' : '';
+
+    card.innerHTML =
+      '<span class="bracket tl"></span><span class="bracket tr"></span>' +
+      '<span class="bracket bl"></span><span class="bracket br"></span>' +
+      '<div class="card-head">' +
+        '<div>' +
+          '<div class="designation">' + code + '</div>' +
+          '<h3 class="card-title">' + lab.name + '</h3>' +
+          '<div class="card-full">' + lab.full_name + '</div>' +
+        '</div>' +
+        '<div class="signal-status">' +
+          '<div class="signal-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
+          '<div class="status-text">OFFLINE</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="meta-row">' +
+        '<span class="tag cat-' + lab.category + '">' + lab.category + '</span>' +
+        '<span class="tag">' + lab.stack + '</span>' +
+        '<span class="tag">' + lab.difficulty + '</span>' +
+        eta +
+      '</div>' +
+      '<div class="desc">' + lab.description + '</div>' +
+      '<ul class="focus-list">' + lab.focus.map(f => '<li>' + f + '</li>').join('') + '</ul>' +
+      '<div class="card-tail" id="tail-' + key + '"></div>' +
+      '<div class="card-footer">' +
+        '<a class="url-link" href="' + lab.url + '" target="_blank" rel="noopener">' + lab.url + '</a>' +
+        '<label class="toggle" id="toggle-' + key + '">' +
+          '<input type="checkbox" data-key="' + key + '" aria-label="Start or stop ' + lab.name + '">' +
+          '<span class="slider" aria-hidden="true"></span>' +
+        '</label>' +
+      '</div>';
+    grid.appendChild(card);
+  });
+
+  grid.querySelectorAll('.toggle input').forEach(input => {
+    input.addEventListener('change', (e) => {
+      const key = e.target.dataset.key;
+      const action = e.target.checked ? 'start' : 'stop';
+      doAction(action, key);
+    });
+  });
+
+  updateUI();
+}
+
+function updateUI(){
+  let running = 0, total = 0;
+  Object.keys(LABS).forEach(key => {
+    total++;
+    const failed = PENDING[key] === 'failed';
+    const st = PENDING[key] === true ? 'pending' : (STATUS[key] || 'stopped');
+    if(st === 'running') running++;
+    const card = document.getElementById('card-' + key);
+    const bar = document.getElementById('spec-' + key);
+    if(!card) return;
+    const input = card.querySelector('.toggle input');
+    const toggleEl = card.querySelector('.toggle');
+    const statusText = card.querySelector('.status-text');
+
+    card.classList.remove('running', 'pending', 'failed');
+    toggleEl.classList.remove('pending');
+    if(failed){
+      card.classList.add('failed');
+    }
+    if(st === 'running'){
+      card.classList.add('running');
+      statusText.textContent = 'ONLINE';
+      input.checked = true;
+      input.disabled = false;
+      if(bar) bar.classList.add('up');
+    } else if(st === 'pending'){
+      card.classList.add('pending');
+      toggleEl.classList.add('pending');
+      statusText.textContent = 'SYNCING';
+      input.disabled = true;
+      if(bar) bar.classList.remove('up');
+    } else {
+      statusText.textContent = failed ? 'FAILED' : 'OFFLINE';
+      input.checked = false;
+      input.disabled = false;
+      if(bar) bar.classList.remove('up');
+    }
+  });
+  document.querySelector('.spectrum-label').textContent = 'RANGE LOAD \u2014 ' + running + '/' + total + ' ACTIVE';
+
+  const bulkBusy = Object.values(PENDING).includes(true) && PENDING['all'];
+  startAllBtn.disabled = !!bulkBusy;
+  stopAllBtn.disabled = !!bulkBusy;
+
+  applyFilter();
+}
+
+function lastLines(job, n){
+  if(!job.lines || !job.lines.length) return '';
+  // Docker's own errors are usually 2 lines: the real reason, then a
+  // generic "See 'docker ... --help'" hint — showing only the very last
+  // line hides the reason, so pull a small window instead of one line.
+  return job.lines.slice(-n).join('  \u2192  ');
+}
+
+function updateCardTail(key, job){
+  const tail = document.getElementById('tail-' + key);
+  if(!tail) return;
+  const text = lastLines(job, job.status === 'failed' ? 4 : 1);
+  if(text){
+    tail.textContent = text;
+    tail.title = text;
+    tail.style.display = 'block';
+  } else if(job.status !== 'failed'){
+    tail.style.display = 'none';
+  }
+}
+
+async function doAction(action, key){
+  PENDING[key] = true;
+  updateUI();
+  logLine(action.toUpperCase() + ' :: ' + (LABS[key] ? LABS[key].name : key) + ' \u2014 queued');
+  try{
+    const res = await fetch('/api/' + action + '/' + key, { method: 'POST' });
+    const data = await res.json();
+    if(!data.ok){
+      logLine((LABS[key] ? LABS[key].name : key) + ': ' + (data.message || 'request rejected'), true);
+      toast(data.message || 'Request rejected', true);
+      delete PENDING[key];
+      updateUI();
+      return;
+    }
+    pollJob(key, action);
+  }catch(e){
+    logLine('request failed: ' + e, true);
+    toast('Network error while contacting LabForge', true);
+    delete PENDING[key];
+    updateUI();
+  }
+}
+
+function pollJob(key, action){
+  if(JOB_POLLERS[key]) clearInterval(JOB_POLLERS[key]);
+  JOB_POLLERS[key] = setInterval(async () => {
+    try{
+      const res = await fetch('/api/job/' + key);
+      const job = await res.json();
+      if(key !== 'all') updateCardTail(key, job);
+
+      if(job.status === 'success' || job.status === 'failed'){
+        clearInterval(JOB_POLLERS[key]);
+        delete JOB_POLLERS[key];
+        const label = key === 'all' ? 'All labs' : (LABS[key] ? LABS[key].name : key);
+        if(job.status === 'success'){
+          delete PENDING[key];
+          logLine(label + ' \u2014 ' + action + ' complete', false);
+          toast(label + ': ' + action + ' complete');
+        } else {
+          PENDING[key] = 'failed';
+          logLine(label + ' \u2014 ' + action + ' failed: ' + (lastLines(job, 3) || 'see log'), true);
+          toast(label + ': ' + action + ' failed \u2014 check comms log', true);
+        }
+        updateUI();
+        fetchStatus();
+        if(key === 'all'){
+          Object.keys(LABS).forEach(k => { if(PENDING[k] !== 'failed') delete PENDING[k]; });
+        }
+      } else {
+        updateUI();
+      }
+    }catch(e){ /* transient — keep polling */ }
+  }, 1500);
+}
+
+startAllBtn.addEventListener('click', () => doAction('start', 'all'));
+stopAllBtn.addEventListener('click', () => doAction('stop', 'all'));
+
+document.getElementById('filters').addEventListener('click', (e) => {
+  if(!e.target.classList.contains('chip')) return;
+  document.querySelectorAll('.chip').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+  e.target.classList.add('active');
+  e.target.setAttribute('aria-pressed', 'true');
+  currentFilter = e.target.dataset.filter;
+  applyFilter();
+});
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  searchTerm = e.target.value.trim().toLowerCase();
+  applyFilter();
+});
+
+function matchesSearch(key){
+  if(!searchTerm) return true;
+  const lab = LABS[key];
+  if(!lab) return true;
+  const haystack = [lab.name, lab.full_name, lab.stack, lab.category, ...(lab.focus || [])].join(' ').toLowerCase();
+  return haystack.includes(searchTerm);
+}
+
+function applyFilter(){
+  let visible = 0;
+  document.querySelectorAll('.card').forEach(card => {
+    const key = card.id.replace('card-', '');
+    const st = STATUS[key] || 'stopped';
+    let show = true;
+    if(currentFilter === 'API' || currentFilter === 'Web'){
+      show = card.dataset.category === currentFilter;
+    } else if(currentFilter === 'running'){
+      show = st === 'running';
+    }
+    if(show) show = matchesSearch(key);
+    card.style.display = show ? 'flex' : 'none';
+    if(show) visible++;
+  });
+  emptyState.style.display = visible === 0 ? 'block' : 'none';
+}
+
+fetchLabs().then(fetchStatus);
+setInterval(fetchStatus, 5000);
+</script>
+</body>
+</html>
