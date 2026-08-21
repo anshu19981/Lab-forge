@@ -1,7 +1,5 @@
 # LabForge
 
-
-
 **A local dashboard to spin up (and tear down) a full set of deliberately
 vulnerable practice labs — one click per lab, live logs, no memorizing
 `docker run` flags.**
@@ -38,8 +36,7 @@ through to it, toggle it off when you're done.
 - Built to be readable and hackable — it's ~2 files, no build step, no
   framework lock-in.
 
-<!-- Drop a screenshot or GIF of the dashboard here once you have one:
-![LabForge dashboard](docs/screenshot.png) -->
+![LabForge dashboard](docs/screenshot.png)
 
 ## Labs included
 
